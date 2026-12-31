@@ -1,0 +1,13 @@
+[Unit]
+Description=DeepSeek Harness web UI
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/deepseek-harness-workspace
+ExecStart=/usr/bin/env dsh web --host 127.0.0.1 --port 3080 --no-open --trusted-host 127.0.0.1:3080
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
