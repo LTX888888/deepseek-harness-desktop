@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+window-state.json
+cookies.sqlite
