@@ -41,6 +41,8 @@ are not modified.
 - Keyboard shortcuts: Ctrl+R reload, Ctrl+Q quit, Ctrl+plus / Ctrl+minus zoom
 - One-command installer: dependencies, systemd user service, desktop icon
 - Binds to 127.0.0.1 by default; host and port are configurable
+- The shell always opens http://127.0.0.1:3080, because official account
+  login only accepts callbacks on a loopback address with a port
 
 ### Requirements
 
@@ -74,6 +76,16 @@ Custom host or port:
 ./install.sh --host 127.0.0.1 --port 3080
 ```
 
+`--host` is the address the engine binds. Even when you bind a LAN or
+Tailscale address, the desktop shell still opens http://127.0.0.1:3080
+on this machine, and the installer adds a small loopback proxy
+(`dsh-loopback.socket`) forwarding 127.0.0.1 to the bind address.
+This matters for login: the official account login only accepts
+callbacks on `localhost`, `127.0.0.1` or `[::1]` with a port, so
+opening the UI through a Tailscale or LAN address makes
+"More -> Login" fail. Always sign in from the desktop shell (or
+http://127.0.0.1:3080 in a local browser).
+
 ### Usage
 
 | Action | How |
@@ -101,7 +113,13 @@ Configuration via environment variables: `DSH_HOST`, `DSH_PORT`, `DSH_ICON`.
 The shell starts the `dsh-web` user service, reads the local URL
 (including its access token) from the service journal, and loads it in
 the window. Navigation policy keeps local pages in-window and sends
-external links to the system browser.
+external links to the system browser. The service is started with
+`--trusted-host 127.0.0.1:3080 --trusted-host localhost:3080` (plus
+the bind address when it is not loopback). When the engine binds a
+specific non-loopback address, a `dsh-loopback.socket` /
+`dsh-loopback.service` pair (`systemd-socket-proxyd`) forwards
+127.0.0.1:3080 to that address so the loopback login callback still
+lands on this machine.
 
 ### FAQ
 
@@ -112,7 +130,16 @@ If it is not running, start it with `systemctl --user start dsh-web`.
 
 **I want it reachable from other devices.** Re-run with
 `./install.sh --host 0.0.0.0` only on a trusted network, or bind to your
-VPN/Tailscale address. The default 127.0.0.1 is local-only.
+VPN/Tailscale address. The default 127.0.0.1 is local-only. Note that
+official account login still has to happen through the loopback
+address on this machine; it will fail from the Tailscale/LAN address.
+
+**"More -> Login" fails.** You are probably opening the UI through a
+non-loopback address. Official login only accepts callbacks on
+`localhost` / `127.0.0.1` / `[::1]` with a port. Use the desktop
+shell, which always opens http://127.0.0.1:3080, and make sure
+`dsh-loopback.socket` is enabled if the engine binds a Tailscale or
+LAN address (`systemctl --user status dsh-loopback.socket`).
 
 **Where is my data?** Engine data lives in your DeepSeek Harness
 workspace; shell state (window geometry, cookies) lives in
@@ -121,9 +148,11 @@ workspace; shell state (window geometry, cookies) lives in
 ### Uninstall
 
 ```bash
-systemctl --user disable --now dsh-web
+systemctl --user disable --now dsh-web dsh-loopback.socket
 rm -rf ~/.local/share/deepseek-harness-desktop ~/.local/bin/deepseek-harness-desktop
 rm -f ~/.config/systemd/user/dsh-web.service \
+      ~/.config/systemd/user/dsh-loopback.socket \
+      ~/.config/systemd/user/dsh-loopback.service \
       ~/.local/share/applications/deepseek-harness-desktop.desktop \
       ~/Desktop/DeepSeek-Harness.desktop
 systemctl --user daemon-reload
@@ -156,6 +185,8 @@ DeepSeek Harness 官方提供本地 Web 界面（`dsh web`）。本项目把这�
 - 快捷键：Ctrl+R 刷新、Ctrl+Q 退出、Ctrl+加号/减号缩放
 - 一条命令安装：依赖检查、systemd 用户服务、桌面图标全自动
 - 默认只监听 127.0.0.1，地址和端口可配置
+- 壳固定打开 http://127.0.0.1:3080，因为官方账号登录只认带端口的
+  本机回环地址回调
 
 ### 环境要求
 
@@ -184,6 +215,14 @@ deepseek-harness-desktop
 
 自定义地址或端口：`./install.sh --host 127.0.0.1 --port 3080`
 
+`--host` 是引擎监听的地址。即使监听局域网或 Tailscale 地址，桌面壳
+在本机仍固定打开 http://127.0.0.1:3080，安装脚本会自动加一个本机
+回环代理（`dsh-loopback.socket`）把 127.0.0.1 转发到监听地址。
+这一步对登录很关键：官方账号登录只认 `localhost`、`127.0.0.1`、
+`[::1]` 这类带端口的本机地址回调，用 Tailscale 或局域网地址打开
+界面点「更多 → 登录」必然失败。登录请在桌面壳里完成（或本机浏览器
+打开 http://127.0.0.1:3080）。
+
 ### 常见问题
 
 **窗口空白。** 先看服务：`systemctl --user status dsh-web`，
@@ -192,7 +231,15 @@ deepseek-harness-desktop
 **3080 端口被占。** 换端口重跑：`./install.sh --port 3081`。
 
 **想让其他设备访问。** 只在可信网络下用 `--host 0.0.0.0` 重装，
-或绑定你的 VPN/Tailscale 地址。默认 127.0.0.1 仅本机。
+或绑定你的 VPN/Tailscale 地址。默认 127.0.0.1 仅本机。注意官方
+账号登录仍必须在本机用回环地址完成，用 Tailscale/局域网地址登录
+会失败。
+
+**「更多 → 登录」失败。** 多半是用非本机地址打开的界面。官方登录
+只认 `localhost` / `127.0.0.1` / `[::1]` 带端口的回调。请用桌面壳
+（固定打开 http://127.0.0.1:3080）；引擎监听 Tailscale/局域网地址
+时，再确认回环代理已启用：
+`systemctl --user status dsh-loopback.socket`。
 
 **数据在哪。** 引擎数据在你的 DeepSeek Harness 工作区；
 壳的状态（窗口位置、Cookie）在 `~/.local/share/dsh-app`。
