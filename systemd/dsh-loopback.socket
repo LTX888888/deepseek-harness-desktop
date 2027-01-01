@@ -1,0 +1,15 @@
+[Unit]
+Description=DeepSeek Harness loopback entry (official login callback)
+
+# Template: only needed when dsh-web binds a specific non-loopback
+# address (for example a Tailscale IP). Official account login only
+# accepts callbacks on localhost / 127.0.0.1 / [::1] with a port, so
+# this socket keeps http://127.0.0.1:3080 answering on this machine.
+# install.sh writes and enables this automatically in that case.
+# Enable manually with: systemctl --user enable --now dsh-loopback.socket
+
+[Socket]
+ListenStream=127.0.0.1:3080
+
+[Install]
+WantedBy=sockets.target

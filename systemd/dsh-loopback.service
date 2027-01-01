@@ -1,0 +1,12 @@
+[Unit]
+Description=DeepSeek Harness loopback proxy to BIND_HOST:3080
+Requires=dsh-loopback.socket
+After=dsh-loopback.socket dsh-web.service
+
+# Template: replace BIND_HOST with the address dsh-web binds (for
+# example your Tailscale IP), and adjust the systemd-socket-proxyd
+# path if your distro puts it elsewhere (/lib/systemd/...).
+# install.sh generates this file with the real values filled in.
+
+[Service]
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd BIND_HOST:3080

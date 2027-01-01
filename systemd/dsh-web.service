@@ -5,7 +5,12 @@ After=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=%h/deepseek-harness-workspace
-ExecStart=/usr/bin/env dsh web --host 127.0.0.1 --port 3080 --no-open --trusted-host 127.0.0.1:3080
+# Official account login only accepts callbacks on localhost /
+# 127.0.0.1 / [::1] with a port, so the loopback names stay in
+# --trusted-host even if --host is changed to a LAN/Tailscale address.
+# In that case also enable dsh-loopback.socket (see the templates
+# next to this file); install.sh sets all of this up automatically.
+ExecStart=/usr/bin/env dsh web --host 127.0.0.1 --port 3080 --no-open --trusted-host 127.0.0.1:3080 --trusted-host localhost:3080
 Restart=on-failure
 RestartSec=5
 
