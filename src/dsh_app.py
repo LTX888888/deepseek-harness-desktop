@@ -21,14 +21,22 @@ LOCAL_HOST = HOST
 ICON = os.environ.get("DSH_ICON", os.path.expanduser("~/.local/share/deepseek-harness-desktop/icon.png"))
 
 def dsh_url():
-    subprocess.run(["systemctl", "--user", "start", "dsh-web.service"], check=False)
+    # Start the engine and, when present, the loopback proxy that keeps
+    # 127.0.0.1 answering while the engine binds a LAN/Tailscale address.
+    subprocess.run(["systemctl", "--user", "start", "dsh-web.service"],
+                   check=False)
+    subprocess.run(["systemctl", "--user", "start", "dsh-loopback.socket"],
+                   check=False)
     for _ in range(30):
         out = subprocess.run(
             ["journalctl", "--user", "-u", "dsh-web.service", "--no-pager", "-n", "200"],
             capture_output=True, text=True).stdout
-        urls = re.findall(r"http://" + re.escape(HOST) + ":" + PORT + r"/\?token=[\w\-]+", out)
-        if urls:
-            return urls[-1]
+        # The journal URL carries the bind address, which may not be
+        # loopback; take only its token and always open the loopback
+        # address, the only one official account login callbacks accept.
+        tokens = re.findall(r"http://[^\s/]+:" + PORT + r"/\?token=([\w\-]+)", out)
+        if tokens:
+            return f"http://{HOST}:{PORT}/?token={tokens[-1]}"
         time.sleep(1)
     return f"http://{HOST}:{PORT}/"
 
@@ -149,7 +157,7 @@ class App(Gtk.Window):
             uri = req.get_uri() if req else None
             if uri:
                 host = urlparse(uri).hostname or ""
-                if host == LOCAL_HOST:
+                if host in (LOCAL_HOST, "127.0.0.1", "localhost", "::1"):
                     self.view.load_uri(uri)      # login etc.: stay in window
                 else:
                     self.open_external(uri)       # external: system browser
